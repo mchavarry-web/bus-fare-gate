@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bus Fare Gate — Panel de Control</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  [x-cloak] { display: none; }
+  .sidebar-link { @apply flex items-center gap-3 px-4 py-3 rounded-lg text-gray-300 hover:bg-gray-700 hover:text-white transition-all cursor-pointer; }
+  .sidebar-link.active { @apply bg-blue-600 text-white; }
+</style>
+</head>
+<body class="bg-gray-100 font-sans">
+
+<!-- LOGIN -->
+<div id="loginPage" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 to-blue-900">
+  <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+    <div class="text-center mb-8">
+      <div class="text-5xl mb-3">🚌</div>
+      <h1 class="text-2xl font-bold text-gray-800">Bus Fare Gate</h1>
+      <p class="text-gray-500 text-sm mt-1">Panel de Control de Flota</p>
+    </div>
+    <div id="loginError" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm"></div>
+    <form id="loginForm" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Correo electrónico</label>
+        <input type="email" id="loginEmail" value="admin@busesmiguel.com"
+          class="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Contraseña</label>
+        <input type="password" id="loginPassword" value="Admin1234!"
+          class="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+      <button type="submit"
+        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition-colors">
+        Iniciar Sesión
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboardPage" class="hidden min-h-screen flex">
+
+  <!-- Sidebar -->
+  <aside class="w-64 bg-gray-900 text-white flex flex-col fixed h-full z-10">
+    <div class="p-6 border-b border-gray-700">
+      <div class="text-2xl font-bold flex items-center gap-2">🚌 <span>Bus Fare Gate</span></div>
+      <div class="text-xs text-gray-400 mt-1" id="orgName">Cargando...</div>
+    </div>
+    <nav class="flex-1 p-4 space-y-1">
+      <div class="sidebar-link active" onclick="showSection('inicio')">🏠 <span>Inicio</span></div>
+      <div class="sidebar-link" onclick="showSection('buses')">🚌 <span>Buses</span></div>
+      <div class="sidebar-link" onclick="showSection('rutas')">🗺️ <span>Rutas</span></div>
+      <div class="sidebar-link" onclick="showSection('conductores')">👤 <span>Conductores</span></div>
+      <div class="sidebar-link" onclick="showSection('turnos')">📋 <span>Turnos</span></div>
+      <div class="sidebar-link" onclick="showSection('wallets')">👛 <span>Billeteras</span></div>
+      <div class="sidebar-link" onclick="showSection('cobros')">💰 <span>Cobros</span></div>
+    </nav>
+    <div class="p-4 border-t border-gray-700">
+      <button onclick="logout()" class="w-full text-left text-gray-400 hover:text-white text-sm flex items-center gap-2">
+        🚪 Cerrar sesión
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="ml-64 flex-1 p-8">
+
+    <!-- INICIO -->
+    <section id="section-inicio">
+      <h2 class="text-2xl font-bold text-gray-800 mb-6">Panel Principal</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="bg-white rounded-xl shadow p-6">
+          <div class="text-3xl mb-2">🚌</div>
+          <div class="text-2xl font-bold text-gray-800" id="statBuses">—</div>
+          <div class="text-gray-500 text-sm">Buses registrados</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-6">
+          <div class="text-3xl mb-2">🗺️</div>
+          <div class="text-2xl font-bold text-gray-800" id="statRutas">—</div>
+          <div class="text-gray-500 text-sm">Rutas activas</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-6">
+          <div class="text-3xl mb-2">👤</div>
+          <div class="text-2xl font-bold text-gray-800" id="statConductores">—</div>
+          <div class="text-gray-500 text-sm">Conductores</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-6">
+          <div class="text-3xl mb-2">📋</div>
+          <div class="text-2xl font-bold text-gray-800" id="statTurnos">—</div>
+          <div class="text-gray-500 text-sm">Turnos activos</div>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl shadow p-6">
+        <h3 class="font-semibold text-gray-700 mb-2">Ingresos de hoy</h3>
+        <div class="text-3xl font-bold text-green-600" id="statRevenue">S/ —</div>
+        <div class="text-gray-400 text-sm mt-1" id="statPassengers">— pasajeros hoy</div>
+      </div>
+    </section>
+
+    <!-- BUSES -->
+    <section id="section-buses" class="hidden">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">Buses</h2>
+        <button onclick="toggleForm('busForm')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Agregar Bus</button>
+      </div>
+      <div id="busForm" class="hidden bg-white rounded-xl shadow p-6 mb-6">
+        <h3 class="font-semibold text-gray-700 mb-4">Nuevo Bus</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Placa *</label>
+            <input id="busPlate" placeholder="ABC-123" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Modelo</label>
+            <input id="busModel" placeholder="Mercedes Benz OF-1721" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Capacidad</label>
+            <input id="busCapacity" type="number" placeholder="40" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Año</label>
+            <input id="busYear" type="number" placeholder="2020" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Tipo de combustible</label>
+            <select id="busFuelType" class="w-full border rounded-lg px-3 py-2 text-sm">
+              <option value="diesel">Diésel</option>
+              <option value="gas">Gas</option>
+              <option value="electric">Eléctrico</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Rendimiento (km/L)</label>
+            <input id="busFuelEff" type="number" step="0.1" placeholder="Ej: 8.5" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Número de flota</label>
+            <input id="busFleet" placeholder="Ej: BUS-01" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Notas</label>
+            <input id="busNotes" placeholder="Observaciones" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+        <div class="mt-4 flex gap-2">
+          <button onclick="addBus()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm">Guardar</button>
+          <button onclick="toggleForm('busForm')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm">Cancelar</button>
+        </div>
+      </div>
+
+      <!-- Mapa GPS -->
+      <div class="bg-white rounded-xl shadow p-4 mb-6">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="font-semibold text-gray-700">Mapa GPS en vivo</h3>
+          <div class="flex gap-2 items-center">
+            <select id="mapBusSelect" class="border rounded-lg px-3 py-1 text-sm" onchange="loadBusTrack()">
+              <option value="">Seleccionar bus...</option>
+            </select>
+            <button onclick="loadBusTrack()" class="bg-gray-100 text-gray-700 px-3 py-1 rounded-lg text-sm hover:bg-gray-200">↻ Actualizar</button>
+          </div>
+        </div>
+        <div id="busMap" style="height:380px;border-radius:8px;"></div>
+        <div id="busMapStats" class="mt-3 grid grid-cols-4 gap-3 text-sm hidden">
+          <div class="bg-blue-50 rounded-lg p-3 text-center"><div class="font-bold text-blue-700" id="mapStatSpeed">—</div><div class="text-gray-500 text-xs">Velocidad actual</div></div>
+          <div class="bg-green-50 rounded-lg p-3 text-center"><div class="font-bold text-green-700" id="mapStatKm">—</div><div class="text-gray-500 text-xs">Km recorridos hoy</div></div>
+          <div class="bg-yellow-50 rounded-lg p-3 text-center"><div class="font-bold text-yellow-700" id="mapStatPoints">—</div><div class="text-gray-500 text-xs">Puntos GPS</div></div>
+          <div class="bg-purple-50 rounded-lg p-3 text-center"><div class="font-bold text-purple-700" id="mapStatLast">—</div><div class="text-gray-500 text-xs">Última señal</div></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+            <tr>
+              <th class="px-6 py-3 text-left">Placa</th>
+              <th class="px-6 py-3 text-left">Modelo</th>
+              <th class="px-6 py-3 text-left">Flota</th>
+              <th class="px-6 py-3 text-left">Capacidad</th>
+              <th class="px-6 py-3 text-left">Combustible</th>
+              <th class="px-6 py-3 text-left">Estado</th>
+              <th class="px-6 py-3 text-left"></th>
+            </tr>
+          </thead>
+          <tbody id="busTable" class="divide-y divide-gray-100">
+            <tr><td colspan="7" class="px-6 py-8 text-center text-gray-400">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- RUTAS -->
+    <section id="section-rutas" class="hidden">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">Rutas</h2>
+        <button onclick="toggleForm('rutaForm')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Agregar Ruta</button>
+      </div>
+      <div id="rutaForm" class="hidden bg-white rounded-xl shadow p-6 mb-6">
+        <h3 class="font-semibold text-gray-700 mb-4">Nueva Ruta</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Nombre *</label>
+            <input id="rutaName" placeholder="Ruta 1 - Centro" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Descripción</label>
+            <input id="rutaDesc" placeholder="Terminal → Centro → Mercado" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Tarifa (PEN)</label>
+            <input id="rutaFare" type="number" step="0.10" placeholder="1.50" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Distancia por vuelta (km)</label>
+            <input id="rutaKm" type="number" step="0.1" placeholder="Ej: 12.5" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Combustible por vuelta (galones)</label>
+            <input id="rutaFuel" type="number" step="0.1" placeholder="Ej: 1.1" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Tiempo estimado (min)</label>
+            <input id="rutaMin" type="number" placeholder="Ej: 45" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+        <div class="mt-4 flex gap-2">
+          <button onclick="addRuta()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm">Guardar</button>
+          <button onclick="toggleForm('rutaForm')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm">Cancelar</button>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+            <tr>
+              <th class="px-6 py-3 text-left">Nombre</th>
+              <th class="px-6 py-3 text-left">Descripción</th>
+              <th class="px-6 py-3 text-left">Tarifa</th>
+              <th class="px-6 py-3 text-left">Distancia</th>
+              <th class="px-6 py-3 text-left">Consumo</th>
+              <th class="px-6 py-3 text-left">Tiempo</th>
+              <th class="px-6 py-3 text-left">Estado</th>
+              <th class="px-6 py-3 text-left"></th>
+            </tr>
+          </thead>
+          <tbody id="rutaTable" class="divide-y divide-gray-100">
+            <tr><td colspan="8" class="px-6 py-8 text-center text-gray-400">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CONDUCTORES -->
+    <section id="section-conductores" class="hidden">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">Conductores</h2>
+        <button onclick="toggleForm('conductorForm')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Agregar Conductor</button>
+      </div>
+      <div id="conductorForm" class="hidden bg-white rounded-xl shadow p-6 mb-6">
+        <h3 class="font-semibold text-gray-700 mb-4">Nuevo Conductor</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Nombre completo</label>
+            <input id="condName" placeholder="Juan Pérez" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Licencia</label>
+            <input id="condLicense" placeholder="Q12345678" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Teléfono</label>
+            <input id="condPhone" placeholder="999 888 777" class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+        <div class="mt-4 flex gap-2">
+          <button onclick="addConductor()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm">Guardar</button>
+          <button onclick="toggleForm('conductorForm')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm">Cancelar</button>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+            <tr>
+              <th class="px-6 py-3 text-left">Nombre</th>
+              <th class="px-6 py-3 text-left">Licencia</th>
+              <th class="px-6 py-3 text-left">Teléfono</th>
+              <th class="px-6 py-3 text-left">Estado</th>
+              <th class="px-6 py-3 text-left"></th>
+            </tr>
+          </thead>
+          <tbody id="conductorTable" class="divide-y divide-gray-100">
+            <tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TURNOS -->
+    <section id="section-turnos" class="hidden">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">Turnos</h2>
+        <button onclick="toggleForm('turnoForm'); populateTurnoSelects()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm">+ Abrir Turno</button>
+      </div>
+      <!-- Tabs -->
+      <div class="flex gap-2 mb-4">
+        <button id="tabActivos" onclick="switchTurnoTab('activos')" class="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white">Activos</button>
+        <button id="tabHistorial" onclick="switchTurnoTab('historial')" class="px-4 py-2 rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200">Historial</button>
+      </div>
+
+      <div id="turnoForm" class="hidden bg-white rounded-xl shadow p-6 mb-6">
+        <h3 class="font-semibold text-gray-700 mb-4">Nuevo Turno</h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Bus *</label>
+            <select id="turnoBus" class="w-full border rounded-lg px-3 py-2 text-sm"><option value="">Seleccionar...</option></select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Conductor</label>
+            <select id="turnoDriver" class="w-full border rounded-lg px-3 py-2 text-sm"><option value="">Seleccionar...</option></select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Ruta</label>
+            <select id="turnoRuta" class="w-full border rounded-lg px-3 py-2 text-sm"><option value="">Seleccionar...</option></select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">Km inicial del odómetro</label>
+            <input id="turnoKmInicio" type="number" step="0.1" placeholder="Ej: 45230.5" class="w-full border rounded-lg px-3 py-2 text-sm">
+          </div>
+        </div>
+        <div class="flex gap-3 mt-4">
+          <button onclick="addTurno()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm">Abrir Turno</button>
+          <button onclick="toggleForm('turnoForm')" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 text-sm">Cancelar</button>
+        </div>
+      </div>
+
+  <!-- Modal cierre de turno -->
+      <div id="cierreModal" class="hidden fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl p-6 w-96">
+          <h3 class="font-semibold text-gray-700 mb-4">Cerrar Turno</h3>
+          <input type="hidden" id="cierreShiftId">
+          <div class="mb-4">
+            <label class="block text-sm text-gray-600 mb-1">Km final del odómetro *</label>
+            <input id="cierreKmFin" type="number" step="0.1" placeholder="Ej: 45530.0" class="w-full border rounded-lg px-3 py-2 text-sm">
+          </div>
+          <div id="cierreResumen" class="hidden bg-blue-50 rounded-lg p-3 mb-4 text-sm text-blue-800"></div>
+          <div class="mb-4">
+            <label class="block text-sm text-gray-600 mb-1">Notas</label>
+            <input id="cierreNotas" type="text" placeholder="Observaciones del turno" class="w-full border rounded-lg px-3 py-2 text-sm">
+          </div>
+          <div class="flex gap-3">
+            <button onclick="cerrarTurno()" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 text-sm">Cerrar Turno</button>
+            <button onclick="document.getElementById('cierreModal').classList.add('hidden')" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg text-sm">Cancelar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+            <tr>
+              <th class="px-6 py-3 text-left">Bus</th>
+              <th class="px-6 py-3 text-left">Conductor</th>
+              <th class="px-6 py-3 text-left">Ruta</th>
+              <th class="px-6 py-3 text-left">Km Inicio</th>
+              <th class="px-6 py-3 text-left">Pasajeros</th>
+              <th class="px-6 py-3 text-left">Ingresos</th>
+              <th class="px-6 py-3 text-left">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="turnoTable" class="divide-y divide-gray-100">
+            <tr><td colspan="7" class="px-6 py-8 text-center text-gray-400">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Historial -->
+      <div id="historialSection" class="hidden bg-white rounded-xl shadow overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+            <tr>
+              <th class="px-4 py-3 text-left">Bus</th>
+              <th class="px-4 py-3 text-left">Conductor</th>
+              <th class="px-4 py-3 text-left">Ruta</th>
+              <th class="px-4 py-3 text-left">Inicio</th>
+              <th class="px-4 py-3 text-left">Cierre</th>
+              <th class="px-4 py-3 text-left">Km Recorridos</th>
+              <th class="px-4 py-3 text-left">Pasajeros</th>
+              <th class="px-4 py-3 text-left">Ingresos</th>
+              <th class="px-4 py-3 text-left">Estado</th>
+            </tr>
+          </thead>
+          <tbody id="historialTable" class="divide-y divide-gray-100">
+            <tr><td colspan="9" class="px-6 py-8 text-center text-gray-400">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="section-wallets" class="hidden">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-2xl font-bold text-gray-800">👛 Billeteras</h2>
+        <button onclick="loadWallets()" class="bg-indigo-600 text-white px-4 py-2 rounded">🔄 Refrescar</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div class="bg-white rounded-xl shadow p-6">
+          <h3 class="font-semibold text-gray-700 mb-3">Liquidación del día</h3>
+          <div id="settlementInfo" class="text-gray-600">Cargando...</div>
+          <button onclick="processSettlement()" class="mt-3 bg-green-600 text-white px-4 py-2 rounded text-sm">💰 Procesar liquidación</button>
+        </div>
+        <div class="bg-white rounded-xl shadow p-6">
+          <h3 class="font-semibold text-gray-700 mb-3">Nueva billetera</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="wLabel" placeholder="Etiqueta" class="border rounded px-3 py-2 text-sm">
+            <select id="wType" class="border rounded px-3 py-2 text-sm">
+              <option value="user">Usuario</option>
+              <option value="company">Empresa</option>
+            </select>
+          </div>
+          <button onclick="crearWallet()" class="mt-3 bg-indigo-600 text-white px-4 py-2 rounded text-sm w-full">➕ Crear</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-gray-600">
+            <tr><th class="px-4 py-3 text-left">Tipo</th><th class="px-4 py-3 text-left">Etiqueta</th><th class="px-4 py-3 text-left">ID</th><th class="px-4 py-3 text-right">Saldo</th><th class="px-4 py-3">Acciones</th></tr>
+          </thead>
+          <tbody id="walletsTable" class="divide-y divide-gray-100">
+            <tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Topup modal -->
+      <div id="topupModal" class="hidden fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center" style="z-index:9999">
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md mx-4">
+          <h3 class="font-semibold text-gray-700 mb-4">💵 Recarga manual</h3>
+          <input type="hidden" id="topupWalletId">
+          <label class="block text-sm text-gray-600 mb-1">Monto (céntimos)</label>
+          <input id="topupAmount" type="number" class="w-full border rounded px-3 py-2 mb-3" placeholder="500">
+          <label class="block text-sm text-gray-600 mb-1">Descripción</label>
+          <input id="topupDesc" class="w-full border rounded px-3 py-2 mb-4" placeholder="Recarga en caja">
+          <div class="flex gap-2">
+            <button onclick="document.getElementById('topupModal').classList.add('hidden')" class="flex-1 bg-gray-300 rounded py-2">Cancelar</button>
+            <button onclick="guardarTopup()" class="flex-1 bg-green-600 text-white rounded py-2">Recargar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-cobros" class="hidden">
+      <div class="flex flex-wrap justify-between items-center mb-6 gap-3">
+        <h2 class="text-2xl font-bold text-gray-800">Cobros por Bus</h2>
+        <div class="flex flex-wrap gap-2 items-center">
+          <select id="cobrosFilterBus" class="border rounded-lg px-3 py-2 text-sm"><option value="">Todos los buses</option></select>
+          <select id="cobrosFilterDriver" class="border rounded-lg px-3 py-2 text-sm"><option value="">Todos los conductores</option></select>
+          <select id="cobrosFilterRuta" class="border rounded-lg px-3 py-2 text-sm"><option value="">Todas las rutas</option></select>
+          <input type="date" id="cobrosDateFrom" class="border rounded-lg px-3 py-2 text-sm">
+          <input type="date" id="cobrosDateTo" class="border rounded-lg px-3 py-2 text-sm">
+          <button onclick="loadCobros()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700">Filtrar</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-xl shadow p-4 text-center"><div class="text-2xl font-bold text-green-600" id="cobrosTotalIngresos">S/ —</div><div class="text-gray-500 text-sm">Total ingresos</div></div>
+        <div class="bg-white rounded-xl shadow p-4 text-center"><div class="text-2xl font-bold text-blue-600" id="cobrosTotalPasajeros">—</div><div class="text-gray-500 text-sm">Total pasajeros</div></div>
+        <div class="bg-white rounded-xl shadow p-4 text-center"><div class="text-2xl font-bold text-purple-600" id="cobrosTotalTurnos">—</div><div class="text-gray-500 text-sm">Turnos</div></div>
+        <div class="bg-white rounded-xl shadow p-4 text-center"><div class="text-2xl font-bold text-orange-600" id="cobrosPromedioBus">S/ —</div><div class="text-gray-500 text-sm">Promedio por bus</div></div>
+      </div>
+      <div class="bg-white rounded-xl shadow overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+            <tr>
+              <th class="px-6 py-3 text-left">Bus</th>
+              <th class="px-6 py-3 text-left">Conductor</th>
+              <th class="px-6 py-3 text-left">Ruta</th>
+              <th class="px-6 py-3 text-left">Turnos</th>
+              <th class="px-6 py-3 text-left">Pasajeros</th>
+              <th class="px-6 py-3 text-left">Ingresos</th>
+              <th class="px-6 py-3 text-left">Prom/turno</th>
+            </tr>
+          </thead>
+          <tbody id="cobrosTable" class="divide-y divide-gray-100">
+            <tr><td colspan="7" class="px-6 py-8 text-center text-gray-400">Aplica filtros y presiona Filtrar</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Modales globales (fuera del layout para que fixed funcione correctamente) -->
+<div id="editBusModal" class="hidden fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center" style="z-index:9999">
+  <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-lg mx-4">
+    <h3 class="font-semibold text-gray-700 mb-4">Editar Bus</h3>
+    <input type="hidden" id="editBusId">
+    <div class="grid grid-cols-2 gap-4">
+      <div><label class="block text-sm text-gray-600 mb-1">Placa *</label><input id="editBusPlate" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Modelo</label><input id="editBusModel" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Capacidad</label><input id="editBusCapacity" type="number" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Año</label><input id="editBusYear" type="number" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Combustible</label><select id="editBusFuelType" class="w-full border rounded-lg px-3 py-2 text-sm"><option value="diesel">Diésel</option><option value="gas">Gas</option><option value="electric">Eléctrico</option></select></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Rendimiento (km/L)</label><input id="editBusFuelEff" type="number" step="0.1" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Número de flota</label><input id="editBusFleet" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Notas</label><input id="editBusNotes" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+    </div>
+    <div class="flex gap-3 mt-4">
+      <button onclick="guardarBus()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm">Guardar</button>
+      <button onclick="document.getElementById('editBusModal').classList.add('hidden')" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg text-sm">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div id="editRutaModal" class="hidden fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center" style="z-index:9999">
+  <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-lg mx-4">
+    <h3 class="font-semibold text-gray-700 mb-4">Editar Ruta</h3>
+    <input type="hidden" id="editRutaId">
+    <div class="grid grid-cols-2 gap-4">
+      <div><label class="block text-sm text-gray-600 mb-1">Nombre *</label><input id="editRutaName" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Descripción</label><input id="editRutaDesc" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Tarifa (PEN)</label><input id="editRutaFare" type="number" step="0.10" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Distancia (km)</label><input id="editRutaKm" type="number" step="0.1" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Combustible/vuelta (gal)</label><input id="editRutaFuel" type="number" step="0.1" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Tiempo estimado (min)</label><input id="editRutaMin" type="number" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+    </div>
+    <div class="flex gap-3 mt-4">
+      <button onclick="guardarRuta()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm">Guardar</button>
+      <button onclick="document.getElementById('editRutaModal').classList.add('hidden')" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg text-sm">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div id="editCondModal" class="hidden fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center" style="z-index:9999">
+  <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md mx-4">
+    <h3 class="font-semibold text-gray-700 mb-4">Editar Conductor</h3>
+    <input type="hidden" id="editCondId">
+    <div class="grid grid-cols-1 gap-4">
+      <div><label class="block text-sm text-gray-600 mb-1">Nombre completo *</label><input id="editCondName" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Licencia</label><input id="editCondLicense" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-sm text-gray-600 mb-1">Teléfono</label><input id="editCondPhone" class="w-full border rounded-lg px-3 py-2 text-sm"></div>
+    </div>
+    <div class="flex gap-3 mt-4">
+      <button onclick="guardarConductor()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm">Guardar</button>
+      <button onclick="document.getElementById('editCondModal').classList.add('hidden')" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg text-sm">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Locale y timezone del navegador
+const userLocale = navigator.language || 'es-PE';
+const userTZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+function fmtDateTime(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString(userLocale, { dateStyle: 'short', timeStyle: 'short', timeZone: userTZ });
+}
+function fmtTime(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleTimeString(userLocale, { timeZone: userTZ });
+}
+
+const API = '/api/v1';
+let token = localStorage.getItem('bfg_token');
+
+function authHeaders() {
+  return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+}
+
+async function api(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: authHeaders(),
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (res.status === 401) { logout(); return null; }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Error en el servidor');
+  }
+  return res.json().catch(() => null);
+}
+
+// Login
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('loginEmail').value;
+  const password = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.classList.add('hidden');
+  try {
+    const res = await fetch(API + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    if (!res.ok) throw new Error('Credenciales incorrectas');
+    const data = await res.json();
+    token = data.access_token;
+    localStorage.setItem('bfg_token', token);
+    showDashboard();
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.remove('hidden');
+  }
+});
+
+function logout() {
+  localStorage.removeItem('bfg_token');
+  token = null;
+  document.getElementById('dashboardPage').classList.add('hidden');
+  document.getElementById('loginPage').classList.remove('hidden');
+}
+
+function showDashboard() {
+  document.getElementById('loginPage').classList.add('hidden');
+  document.getElementById('dashboardPage').classList.remove('hidden');
+  showSection('inicio');
+}
+
+function showSection(name) {
+  ['inicio','buses','rutas','conductores','turnos','wallets','cobros'].forEach(s => {
+    document.getElementById('section-' + s).classList.add('hidden');
+  });
+  document.getElementById('section-' + name).classList.remove('hidden');
+  document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('active'));
+  event.currentTarget && event.currentTarget.classList.add('active');
+  loadSection(name);
+}
+
+function toggleForm(id) {
+  document.getElementById(id).classList.toggle('hidden');
+}
+
+async function loadSection(name) {
+  if (name === 'inicio') await loadInicio();
+  if (name === 'buses') await loadBuses();
+  if (name === 'rutas') await loadRutas();
+  if (name === 'wallets') await loadWallets();
+  if (name === 'cobros') await initCobros();
+  if (name === 'conductores') await loadConductores();
+  if (name === 'turnos') await loadTurnos();
+}
+
+async function loadInicio() {
+  try {
+    const [buses, rutas, drivers, shifts] = await Promise.all([
+      api('GET', '/buses?limit=1000'),
+      api('GET', '/routes?limit=1000'),
+      api('GET', '/drivers?limit=1000'),
+      api('GET', '/shifts?active_only=true&limit=1000'),
+    ]);
+    document.getElementById('statBuses').textContent = buses?.length ?? 0;
+    document.getElementById('statRutas').textContent = rutas?.length ?? 0;
+    document.getElementById('statConductores').textContent = drivers?.length ?? 0;
+    document.getElementById('statTurnos').textContent = shifts?.length ?? 0;
+
+    // Try dashboard analytics
+    try {
+      const dash = await api('GET', '/analytics/dashboard');
+      if (dash) {
+        document.getElementById('statRevenue').textContent = 'S/ ' + ((dash.revenue_today_cents || 0) / 100).toFixed(2);
+        document.getElementById('statPassengers').textContent = (dash.passengers_today || 0) + ' pasajeros hoy';
+      }
+    } catch {}
+  } catch {}
+}
+
+let _busMap = null;
+let _busMarker = null;
+let _busPolyline = null;
+let _busesCache = {};
+let _rutasCache = {};
+let _condsCache = {};
+
+async function loadBuses() {
+  const tbody = document.getElementById('busTable');
+  try {
+    const buses = await api('GET', '/buses?limit=1000');
+    if (!buses || buses.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-gray-400">No hay buses registrados</td></tr>';
+    } else {
+      tbody.innerHTML = buses.map(b => {
+        _busesCache[b.id] = b;
+        return `
+        <tr class="hover:bg-gray-50">
+          <td class="px-6 py-4 font-medium">${b.plate}</td>
+          <td class="px-6 py-4 text-gray-600">${b.model || '—'}</td>
+          <td class="px-6 py-4 text-gray-600">${b.fleet_number || '—'}</td>
+          <td class="px-6 py-4 text-gray-600">${b.capacity || '—'}</td>
+          <td class="px-6 py-4 text-gray-600">${b.fuel_type || 'diesel'} ${b.fuel_efficiency_km_l ? '(' + b.fuel_efficiency_km_l + ' km/L)' : ''}</td>
+          <td class="px-6 py-4">
+            <button onclick="toggleBusStatus('${b.id}', '${b.status}')" class="px-2 py-1 rounded-full text-xs ${b.status === 'active' ? 'bg-green-100 text-green-700 hover:bg-green-200' : b.status === 'maintenance' ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}">${b.status === 'active' ? 'Activo' : b.status === 'maintenance' ? 'Mantenimiento' : 'Inactivo'}</button>
+          </td>
+          <td class="px-6 py-4"><button onclick="abrirEditBus('${b.id}')" class="text-blue-600 hover:text-blue-800 text-xs font-medium">✏️ Editar</button></td>
+        </tr>`;
+      }).join('');
+      // Populate map bus selector
+      const sel = document.getElementById('mapBusSelect');
+      sel.innerHTML = '<option value="">Seleccionar bus...</option>' + buses.map(b => `<option value="${b.id}">${b.plate}${b.model ? ' - '+b.model : ''}</option>`).join('');
+    }
+  } catch { tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-red-400">Error al cargar</td></tr>'; }
+  // Init map
+  if (!_busMap) {
+    _busMap = L.map('busMap').setView([-11.5, -77.2], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(_busMap);
+    // Centrar en ubicación real del navegador
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => _busMap.setView([pos.coords.latitude, pos.coords.longitude], 14),
+        () => {} // silencioso si deniega
+      );
+    }
+  }
+}
+
+async function addBus() {
+  const plate = document.getElementById('busPlate').value.trim();
+  const model = document.getElementById('busModel').value.trim() || null;
+  const capacity = parseInt(document.getElementById('busCapacity').value) || null;
+  const year = parseInt(document.getElementById('busYear').value) || null;
+  const fuel_type = document.getElementById('busFuelType').value;
+  const fuel_efficiency_km_l = parseFloat(document.getElementById('busFuelEff').value) || null;
+  const fleet_number = document.getElementById('busFleet').value.trim() || null;
+  const notes = document.getElementById('busNotes').value.trim() || null;
+  if (!plate) return alert('La placa es obligatoria');
+  try {
+    await api('POST', '/buses', { plate, model, capacity, year, fuel_type, fuel_efficiency_km_l, fleet_number, notes });
+    toggleForm('busForm');
+    ['busPlate','busModel','busCapacity','busYear','busFuelEff','busFleet','busNotes'].forEach(id => document.getElementById(id).value = '');
+    await loadBuses();
+  } catch (e) { alert(e.message); }
+}
+
+async function toggleBusStatus(busId, currentStatus) {
+  const next = currentStatus === 'active' ? 'inactive' : 'active';
+  const label = next === 'active' ? 'Activo' : 'Inactivo';
+  if (!confirm(`¿Cambiar estado a ${label}?`)) return;
+  try {
+    await api('PATCH', `/buses/${busId}`, { status: next });
+    await loadBuses();
+  } catch (e) { alert(e.message); }
+}
+
+async function loadBusTrack() {
+  const busId = document.getElementById('mapBusSelect').value;
+  if (!busId || !_busMap) return;
+  try {
+    // Get telemetry for this bus (last 500 points)
+    const data = await api('GET', `/buses/${busId}/telemetry?limit=500`);
+    if (_busPolyline) { _busMap.removeLayer(_busPolyline); _busPolyline = null; }
+    if (_busMarker) { _busMap.removeLayer(_busMarker); _busMarker = null; }
+    if (!data || data.length === 0) {
+      alert('No hay datos GPS para este bus todavía.');
+      return;
+    }
+    const points = data.map(p => [p.lat, p.lng]);
+    _busPolyline = L.polyline(points, { color: '#2563eb', weight: 3 }).addTo(_busMap);
+    _busMap.fitBounds(_busPolyline.getBounds(), { padding: [20,20] });
+    // Last position marker
+    const last = data[data.length - 1];
+    _busMarker = L.marker([last.lat, last.lng]).addTo(_busMap)
+      .bindPopup(`<b>Velocidad:</b> ${last.speed_kmh ?? '—'} km/h<br><b>Hora:</b> ${fmtTime(last.recorded_at)}`).openPopup();
+    // Stats
+    const kmTotal = data.reduce((acc, p, i) => {
+      if (i === 0) return 0;
+      const prev = data[i-1];
+      const R = 6371;
+      const dLat = (p.lat - prev.lat) * Math.PI/180;
+      const dLon = (p.lng - prev.lng) * Math.PI/180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(prev.lat*Math.PI/180)*Math.cos(p.lat*Math.PI/180)*Math.sin(dLon/2)**2;
+      return acc + R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }, 0);
+    document.getElementById('mapStatSpeed').textContent = (last.speed_kmh ?? '—') + ' km/h';
+    document.getElementById('mapStatKm').textContent = kmTotal.toFixed(1) + ' km';
+    document.getElementById('mapStatPoints').textContent = data.length;
+    document.getElementById('mapStatLast').textContent = fmtTime(last.recorded_at);
+    document.getElementById('busMapStats').classList.remove('hidden');
+  } catch (e) { alert('Error cargando GPS: ' + e.message); }
+}
+
+async function loadRutas() {
+  const tbody = document.getElementById('rutaTable');
+  try {
+    const rutas = await api('GET', '/routes?limit=1000');
+    if (!rutas || rutas.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-gray-400">No hay rutas registradas</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rutas.map(r => {
+        _rutasCache[r.id] = r;
+        return `
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 font-medium">${r.name}</td>
+        <td class="px-6 py-4 text-gray-600">${r.description || '—'}</td>
+        <td class="px-6 py-4 text-gray-600">S/ ${r.flat_rate_cents ? (r.flat_rate_cents/100).toFixed(2) : '—'}</td>
+        <td class="px-6 py-4 text-gray-600">${r.distance_km != null ? r.distance_km.toFixed(1) + ' km' : '—'}</td>
+        <td class="px-6 py-4 text-gray-600">${r.fuel_per_trip_gallons != null ? r.fuel_per_trip_gallons.toFixed(2) + ' gal' : '—'}</td>
+        <td class="px-6 py-4 text-gray-600">${r.estimated_minutes != null ? r.estimated_minutes + ' min' : '—'}</td>
+        <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs ${r.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}">${r.active ? 'Activa' : 'Inactiva'}</span></td>
+        <td class="px-6 py-4"><button onclick="abrirEditRuta('${r.id}')" class="text-blue-600 hover:text-blue-800 text-xs font-medium">✏️ Editar</button></td>
+      </tr>`;
+      }).join('');
+  } catch { tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-red-400">Error al cargar</td></tr>'; }
+}
+
+async function addRuta() {
+  const name = document.getElementById('rutaName').value.trim();
+  const description = document.getElementById('rutaDesc').value.trim();
+  const fare = parseFloat(document.getElementById('rutaFare').value) || 0;
+  const distance_km = parseFloat(document.getElementById('rutaKm').value) || null;
+  const fuel_per_trip_gallons = parseFloat(document.getElementById('rutaFuel').value) || null;
+  const estimated_minutes = parseInt(document.getElementById('rutaMin').value) || null;
+  if (!name) return alert('El nombre es obligatorio');
+  try {
+    await api('POST', '/routes', { code: name.replace(/\s+/g,'').toUpperCase().slice(0,10), name, description, flat_rate_cents: Math.round(fare * 100), fare_mode: 'FLAT_RATE', distance_km, fuel_per_trip_gallons, estimated_minutes });
+    toggleForm('rutaForm');
+    document.getElementById('rutaName').value = '';
+    document.getElementById('rutaDesc').value = '';
+    document.getElementById('rutaFare').value = '';
+    document.getElementById('rutaKm').value = '';
+    document.getElementById('rutaFuel').value = '';
+    document.getElementById('rutaMin').value = '';
+    await loadRutas();
+  } catch (e) { alert(e.message); }
+}
+
+async function loadConductores() {
+  const tbody = document.getElementById('conductorTable');
+  try {
+    const drivers = await api('GET', '/drivers?limit=1000');
+    if (!drivers || drivers.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-gray-400">No hay conductores registrados</td></tr>';
+      return;
+    }
+    tbody.innerHTML = drivers.map(d => {
+      _condsCache[d.id] = d;
+      return `
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 font-medium">${d.full_name}</td>
+        <td class="px-6 py-4 text-gray-600">${d.license_number || '—'}</td>
+        <td class="px-6 py-4 text-gray-600">${d.phone || '—'}</td>
+        <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs ${d.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}">${d.active ? 'Activo' : 'Inactivo'}</span></td>
+        <td class="px-6 py-4"><button onclick="abrirEditCond('${d.id}')" class="text-blue-600 hover:text-blue-800 text-xs font-medium">✏️ Editar</button></td>
+      </tr>`;
+    }).join('');
+  } catch { tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-red-400">Error al cargar</td></tr>'; }
+}
+
+async function addConductor() {
+  const full_name = document.getElementById('condName').value.trim();
+  const license_number = document.getElementById('condLicense').value.trim();
+  const phone = document.getElementById('condPhone').value.trim();
+  if (!full_name) return alert('El nombre es obligatorio');
+  try {
+    await api('POST', '/drivers', { full_name, license_number, phone });
+    toggleForm('conductorForm');
+    document.getElementById('condName').value = '';
+    document.getElementById('condLicense').value = '';
+    document.getElementById('condPhone').value = '';
+    await loadConductores();
+  } catch (e) { alert(e.message); }
+}
+
+async function populateTurnoSelects() {
+  try {
+    const [buses, drivers, rutas] = await Promise.all([
+      api('GET', '/buses?limit=1000'),
+      api('GET', '/drivers?limit=1000'),
+      api('GET', '/routes?limit=1000'),
+    ]);
+    document.getElementById('turnoBus').innerHTML = '<option value="">Seleccionar...</option>' +
+      (buses||[]).map(b => `<option value="${b.id}">${b.plate}${b.model ? ' - '+b.model : ''}</option>`).join('');
+    document.getElementById('turnoDriver').innerHTML = '<option value="">Sin asignar</option>' +
+      (drivers||[]).map(d => `<option value="${d.id}">${d.full_name}</option>`).join('');
+    document.getElementById('turnoRuta').innerHTML = '<option value="">Sin asignar</option>' +
+      (rutas||[]).map(r => `<option value="${r.id}" data-km="${r.distance_km||0}" data-fuel="${r.fuel_per_trip_gallons||0}">${r.name}</option>`).join('');
+    return { buses, drivers, rutas };
+  } catch(e) { console.error(e); return {}; }
+}
+
+function switchTurnoTab(tab) {
+  const activosDiv = document.querySelector('#section-turnos .bg-white.rounded-xl.shadow.overflow-hidden');
+  const historialDiv = document.getElementById('historialSection');
+  const btnActivos = document.getElementById('tabActivos');
+  const btnHistorial = document.getElementById('tabHistorial');
+  if (tab === 'activos') {
+    activosDiv.classList.remove('hidden');
+    historialDiv.classList.add('hidden');
+    btnActivos.className = 'px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white';
+    btnHistorial.className = 'px-4 py-2 rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200';
+  } else {
+    activosDiv.classList.add('hidden');
+    historialDiv.classList.remove('hidden');
+    btnActivos.className = 'px-4 py-2 rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200';
+    btnHistorial.className = 'px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white';
+    loadHistorial();
+  }
+}
+
+async function loadHistorial() {
+  const tbody = document.getElementById('historialTable');
+  const { buses, drivers, rutas } = await populateTurnoSelects();
+  const busMap = Object.fromEntries((buses||[]).map(b => [b.id, b.plate + (b.model ? ' - '+b.model : '')]));
+  const driverMap = Object.fromEntries((drivers||[]).map(d => [d.id, d.full_name]));
+  const rutaObjMap = Object.fromEntries((rutas||[]).map(r => [r.id, r]));
+  try {
+    const shifts = await api('GET', '/shifts?limit=200');
+    if (!shifts || shifts.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="9" class="px-6 py-8 text-center text-gray-400">No hay turnos registrados</td></tr>';
+      return;
+    }
+    tbody.innerHTML = shifts.map(s => {
+      const ruta = rutaObjMap[s.route_id] || {};
+      const rutaKm = ruta.distance_km || 0;
+      const rutaTarifa = ruta.flat_rate_cents || 0;
+      const kmRec = (s.start_odometer_km != null && s.end_odometer_km != null)
+        ? Math.max(0, s.end_odometer_km - s.start_odometer_km).toFixed(1) + ' km' : '—';
+      const vueltas = (rutaKm > 0 && s.start_odometer_km != null && s.end_odometer_km != null)
+        ? Math.max(0, s.end_odometer_km - s.start_odometer_km) / rutaKm : null;
+      const ingEst = (vueltas && rutaTarifa > 0) ? 'S/ ' + (vueltas * rutaTarifa / 100).toFixed(2) : '—';
+      const statusColor = s.status === 'ACTIVE' ? 'bg-green-100 text-green-700' :
+        s.status === 'COMPLETED' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500';
+      const statusLabel = s.status === 'ACTIVE' ? 'Activo' : s.status === 'COMPLETED' ? 'Cerrado' : s.status;
+      return `
+        <tr class="hover:bg-gray-50">
+          <td class="px-4 py-3 font-medium text-sm">${busMap[s.bus_id] || '—'}</td>
+          <td class="px-4 py-3 text-gray-600 text-sm">${driverMap[s.driver_id] || 'Sin asignar'}</td>
+          <td class="px-4 py-3 text-gray-600 text-sm">${ruta.name || (s.route_id ? s.route_id.slice(0,8)+'...' : 'Sin asignar')}</td>
+          <td class="px-4 py-3 text-gray-600 text-sm">${fmtDateTime(s.started_at)}</td>
+          <td class="px-4 py-3 text-gray-600 text-sm">${fmtDateTime(s.ended_at)}</td>
+          <td class="px-4 py-3 text-gray-600 text-sm">${kmRec}</td>
+          <td class="px-4 py-3 text-gray-600 text-sm">${s.passenger_total ?? 0}</td>
+          <td class="px-4 py-3 text-sm">
+            <div class="font-medium">S/ ${((s.revenue_cents||0)/100).toFixed(2)}</div>
+            ${ingEst !== '—' ? `<div class="text-xs text-gray-400">Est: ${ingEst}</div>` : ''}
+          </td>
+          <td class="px-4 py-3"><span class="px-2 py-1 rounded-full text-xs ${statusColor}">${statusLabel}</span></td>
+        </tr>`;
+    }).join('');
+  } catch(e) { tbody.innerHTML = `<tr><td colspan="9" class="px-6 py-8 text-center text-red-400">Error: ${e.message}</td></tr>`; }
+}
+
+async function loadTurnos() {
+  const tbody = document.getElementById('turnoTable');
+  const { buses, drivers, rutas } = await populateTurnoSelects();
+  // Build lookup maps for display
+  const busMap = Object.fromEntries((buses||[]).map(b => [b.id, b.plate + (b.model ? ' - '+b.model : '')]));
+  const driverMap = Object.fromEntries((drivers||[]).map(d => [d.id, d.full_name]));
+  const rutaMap = Object.fromEntries((rutas||[]).map(r => [r.id, r.name]));
+  try {
+    const shifts = await api('GET', '/shifts?active_only=true&limit=100');
+    if (!shifts || shifts.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-gray-400">No hay turnos activos</td></tr>';
+      return;
+    }
+    const rutaObjMap = Object.fromEntries((rutas||[]).map(r => [r.id, r]));
+  tbody.innerHTML = shifts.map(s => {
+    const ruta = rutaObjMap[s.route_id] || {};
+    const rutaKm = ruta.distance_km || 0;
+    const rutaFuel = ruta.fuel_per_trip_gallons || 0;
+    const rutaTarifa = ruta.flat_rate_cents || 0;
+    return `
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 font-medium">${busMap[s.bus_id] || s.bus_id || '—'}</td>
+        <td class="px-6 py-4 text-gray-600">${driverMap[s.driver_id] || (s.driver_id ? s.driver_id : 'Sin asignar')}</td>
+        <td class="px-6 py-4 text-gray-600">${rutaMap[s.route_id] || (s.route_id ? s.route_id : 'Sin asignar')}</td>
+        <td class="px-6 py-4 text-gray-600">${s.start_odometer_km != null ? s.start_odometer_km + ' km' : '—'}</td>
+        <td class="px-6 py-4 text-gray-600">${s.passenger_total ?? 0}</td>
+        <td class="px-6 py-4 text-gray-600">S/ ${((s.revenue_cents || 0)/100).toFixed(2)}</td>
+        <td class="px-6 py-4"><button onclick="abrirCierre('${s.id}', ${s.start_odometer_km != null ? s.start_odometer_km : 'null'}, ${rutaKm}, ${rutaFuel}, ${rutaTarifa})" class="bg-red-100 text-red-700 px-3 py-1 rounded-lg text-xs hover:bg-red-200">Cerrar</button></td>
+      </tr>`;
+  }).join('');
+  } catch { tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-red-400">Error al cargar</td></tr>'; }
+}
+
+async function addTurno() {
+  const bus_id = document.getElementById('turnoBus').value;
+  const driver_id = document.getElementById('turnoDriver').value || null;
+  const route_id = document.getElementById('turnoRuta').value || null;
+  const km = parseFloat(document.getElementById('turnoKmInicio').value) || null;
+  if (!bus_id) return alert('Selecciona un bus');
+  try {
+    const shift = await api('POST', '/shifts', { bus_id, driver_id, route_id });
+    if (shift && km != null) {
+      await api('POST', `/shifts/${shift.id}/start`, { start_odometer_km: km });
+    } else if (shift) {
+      await api('POST', `/shifts/${shift.id}/start`, {});
+    }
+    toggleForm('turnoForm');
+    document.getElementById('turnoKmInicio').value = '';
+    await loadTurnos();
+  } catch (e) { alert(e.message); }
+}
+
+
+
+
+function abrirCierre(shiftId, kmInicio, rutaKm, rutaFuel, rutaTarifa) {
+  document.getElementById('cierreShiftId').value = shiftId;
+  document.getElementById('cierreKmFin').value = '';
+  document.getElementById('cierreNotas').value = '';
+  document.getElementById('cierreResumen').classList.add('hidden');
+  // Remove old listeners by replacing the element
+  const oldInput = document.getElementById('cierreKmFin');
+  const newInput = oldInput.cloneNode(true);
+  oldInput.parentNode.replaceChild(newInput, oldInput);
+  newInput.addEventListener('input', function() {
+    const kmFin = parseFloat(this.value);
+    if (!isNaN(kmFin) && kmFin > 0) {
+      const kmTotal = kmInicio !== null ? Math.max(0, kmFin - kmInicio) : null;
+      const vueltas = rutaKm > 0 && kmTotal != null && kmTotal > 0 ? kmTotal / rutaKm : null;
+      const combustible = rutaFuel > 0 && vueltas != null ? (vueltas * rutaFuel).toFixed(2) : '—';
+      const ingresos = rutaTarifa > 0 && vueltas != null ? (vueltas * rutaTarifa / 100).toFixed(2) : '—';
+      const resumen = document.getElementById('cierreResumen');
+      resumen.innerHTML = `
+        <div class="grid grid-cols-2 gap-2">
+          <div>📐 <b>Km recorridos:</b> ${kmTotal != null ? kmTotal.toFixed(1) + ' km' : '<span class="text-yellow-600">Sin km inicial</span>'}</div>
+          <div>🔄 <b>Tramos (vueltas):</b> ${vueltas != null ? vueltas.toFixed(1) : (rutaKm > 0 ? '<span class="text-yellow-600">Sin km inicial</span>' : '—')}</div>
+          <div>⛽ <b>Combustible est.:</b> ${combustible} gal</div>
+          <div>💰 <b>Ingresos est.:</b> S/ ${ingresos}</div>
+        </div>
+        ${kmInicio === null ? '<div class="mt-2 text-yellow-700">⚠️ No se registró km inicial — el cálculo de vueltas no está disponible.</div>' : ''}
+      `;
+      resumen.classList.remove('hidden');
+    }
+  });
+  document.getElementById('cierreModal').classList.remove('hidden');
+}
+
+async function cerrarTurno() {
+  const shiftId = document.getElementById('cierreShiftId').value;
+  const kmFin = parseFloat(document.getElementById('cierreKmFin').value);
+  const notes = document.getElementById('cierreNotas').value.trim();
+  if (!kmFin) return alert('Ingresa el km final');
+  try {
+    await api('POST', `/shifts/${shiftId}/end`, { end_odometer_km: kmFin, notes: notes || null });
+    document.getElementById('cierreModal').classList.add('hidden');
+    await loadTurnos();
+  } catch (e) { alert(e.message); }
+}
+
+// ---- Editar Bus ----
+function abrirEditBus(id) {
+  const b = _busesCache[id];
+  if (!b) return alert('Bus no encontrado');
+  document.getElementById('editBusId').value = b.id;
+  document.getElementById('editBusPlate').value = b.plate || '';
+  document.getElementById('editBusModel').value = b.model || '';
+  document.getElementById('editBusCapacity').value = b.capacity || '';
+  document.getElementById('editBusYear').value = b.year || '';
+  document.getElementById('editBusFuelType').value = b.fuel_type || 'diesel';
+  document.getElementById('editBusFuelEff').value = b.fuel_efficiency_km_l || '';
+  document.getElementById('editBusFleet').value = b.fleet_number || '';
+  document.getElementById('editBusNotes').value = b.notes || '';
+  document.getElementById('editBusModal').classList.remove('hidden');
+}
+async function guardarBus() {
+  const id = document.getElementById('editBusId').value;
+  const plate = document.getElementById('editBusPlate').value.trim();
+  if (!plate) return alert('La placa es obligatoria');
+  const body = {
+    plate,
+    model: document.getElementById('editBusModel').value.trim() || null,
+    capacity: parseInt(document.getElementById('editBusCapacity').value) || null,
+    year: parseInt(document.getElementById('editBusYear').value) || null,
+    fuel_type: document.getElementById('editBusFuelType').value,
+    fuel_efficiency_km_l: parseFloat(document.getElementById('editBusFuelEff').value) || null,
+    fleet_number: document.getElementById('editBusFleet').value.trim() || null,
+    notes: document.getElementById('editBusNotes').value.trim() || null,
+  };
+  try {
+    await api('PATCH', `/buses/${id}`, body);
+    document.getElementById('editBusModal').classList.add('hidden');
+    await loadBuses();
+  } catch(e) { alert(e.message); }
+}
+
+// ---- Editar Ruta ----
+function abrirEditRuta(id) {
+  const r = _rutasCache[id];
+  if (!r) return alert('Ruta no encontrada');
+  document.getElementById('editRutaId').value = r.id;
+  document.getElementById('editRutaName').value = r.name || '';
+  document.getElementById('editRutaDesc').value = r.description || '';
+  document.getElementById('editRutaFare').value = r.flat_rate_cents ? (r.flat_rate_cents/100).toFixed(2) : '';
+  document.getElementById('editRutaKm').value = r.distance_km || '';
+  document.getElementById('editRutaFuel').value = r.fuel_per_trip_gallons || '';
+  document.getElementById('editRutaMin').value = r.estimated_minutes || '';
+  document.getElementById('editRutaModal').classList.remove('hidden');
+}
+async function guardarRuta() {
+  const id = document.getElementById('editRutaId').value;
+  const name = document.getElementById('editRutaName').value.trim();
+  if (!name) return alert('El nombre es obligatorio');
+  const body = {
+    name,
+    description: document.getElementById('editRutaDesc').value.trim() || null,
+    flat_rate_cents: Math.round((parseFloat(document.getElementById('editRutaFare').value) || 0) * 100),
+    distance_km: parseFloat(document.getElementById('editRutaKm').value) || null,
+    fuel_per_trip_gallons: parseFloat(document.getElementById('editRutaFuel').value) || null,
+    estimated_minutes: parseInt(document.getElementById('editRutaMin').value) || null,
+  };
+  try {
+    await api('PATCH', `/routes/${id}`, body);
+    document.getElementById('editRutaModal').classList.add('hidden');
+    await loadRutas();
+  } catch(e) { alert(e.message); }
+}
+
+// ---- Editar Conductor ----
+function abrirEditCond(id) {
+  const d = _condsCache[id];
+  if (!d) return alert('Conductor no encontrado');
+  document.getElementById('editCondId').value = d.id;
+  document.getElementById('editCondName').value = d.full_name || '';
+  document.getElementById('editCondLicense').value = d.license_number || '';
+  document.getElementById('editCondPhone').value = d.phone || '';
+  document.getElementById('editCondModal').classList.remove('hidden');
+}
+async function guardarConductor() {
+  const id = document.getElementById('editCondId').value;
+  const full_name = document.getElementById('editCondName').value.trim();
+  if (!full_name) return alert('El nombre es obligatorio');
+  const body = {
+    full_name,
+    license_number: document.getElementById('editCondLicense').value.trim() || null,
+    phone: document.getElementById('editCondPhone').value.trim() || null,
+  };
+  try {
+    await api('PATCH', `/drivers/${id}`, body);
+    document.getElementById('editCondModal').classList.add('hidden');
+    await loadConductores();
+  } catch(e) { alert(e.message); }
+}
+
+async function initCobros() {
+  try {
+    const [buses, drivers, rutas] = await Promise.all([
+      api('GET', '/buses?limit=1000'),
+      api('GET', '/drivers?limit=1000'),
+      api('GET', '/routes?limit=1000'),
+    ]);
+    const busSelect = document.getElementById('cobrosFilterBus');
+    const driverSelect = document.getElementById('cobrosFilterDriver');
+    const rutaSelect = document.getElementById('cobrosFilterRuta');
+    busSelect.innerHTML = '<option value="">Todos los buses</option>' + (buses||[]).map(b=>`<option value="${b.id}">${b.plate}${b.fleet_number?' ('+b.fleet_number+')':''}</option>`).join('');
+    driverSelect.innerHTML = '<option value="">Todos los conductores</option>' + (drivers||[]).map(d=>`<option value="${d.id}">${d.full_name}</option>`).join('');
+    rutaSelect.innerHTML = '<option value="">Todas las rutas</option>' + (rutas||[]).map(r=>`<option value="${r.id}">${r.name}</option>`).join('');
+    const today = new Date().toISOString().slice(0,10);
+    document.getElementById('cobrosDateFrom').value = today;
+    document.getElementById('cobrosDateTo').value = today;
+    await loadCobros();
+  } catch(e) { console.error(e); }
+}
+
+async function loadCobros() {
+  const tbody = document.getElementById('cobrosTable');
+  tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-gray-400">Cargando...</td></tr>';
+  const params = new URLSearchParams();
+  const busId = document.getElementById('cobrosFilterBus').value;
+  const driverId = document.getElementById('cobrosFilterDriver').value;
+  const rutaId = document.getElementById('cobrosFilterRuta').value;
+  const dateFrom = document.getElementById('cobrosDateFrom').value;
+  const dateTo = document.getElementById('cobrosDateTo').value;
+  if (busId) params.set('bus_id', busId);
+  if (driverId) params.set('driver_id', driverId);
+  if (rutaId) params.set('route_id', rutaId);
+  if (dateFrom) params.set('date_from', dateFrom);
+  if (dateTo) params.set('date_to', dateTo);
+  try {
+    const data = await api('GET', '/analytics/cobros?' + params.toString());
+    const s = data.summary || {};
+    document.getElementById('cobrosTotalIngresos').textContent = 'S/ ' + ((s.total_revenue_cents||0)/100).toFixed(2);
+    document.getElementById('cobrosTotalPasajeros').textContent = s.total_passengers || 0;
+    document.getElementById('cobrosTotalTurnos').textContent = s.total_shifts || 0;
+    document.getElementById('cobrosPromedioBus').textContent = 'S/ ' + ((s.avg_revenue_per_bus_cents||0)/100).toFixed(2);
+    const rows = data.rows || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-gray-400">Sin resultados para los filtros seleccionados</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(r => `
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4 font-medium">${r.bus_plate || '—'}${r.bus_fleet ? ' <span class="text-gray-400 text-xs">('+r.bus_fleet+')</span>' : ''}</td>
+        <td class="px-6 py-4 text-gray-600">${r.driver_name || 'Sin asignar'}</td>
+        <td class="px-6 py-4 text-gray-600">${r.route_name || 'Sin ruta'}</td>
+        <td class="px-6 py-4 text-gray-600">${r.shifts_count}</td>
+        <td class="px-6 py-4 text-gray-600">${r.passenger_total}</td>
+        <td class="px-6 py-4 font-medium text-green-700">S/ ${(r.revenue_cents/100).toFixed(2)}</td>
+        <td class="px-6 py-4 text-gray-600">S/ ${(r.avg_per_shift_cents/100).toFixed(2)}</td>
+      </tr>`).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-8 text-center text-red-400">Error: ${e.message}</td></tr>`;
+  }
+}
+
+// Auto-login if token exists
+async function loadWallets() {
+  const tbody = document.getElementById('walletsTable');
+  try {
+    const wallets = await api('GET', '/wallets');
+    if (!wallets || wallets.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">No hay billeteras</td></tr>';
+    } else {
+      tbody.innerHTML = wallets.map(w => `
+        <tr>
+          <td class="px-4 py-3"><span class="px-2 py-1 rounded text-xs ${w.wallet_type === 'company' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}">${w.wallet_type}</span></td>
+          <td class="px-4 py-3 font-medium">${w.label}</td>
+          <td class="px-4 py-3 font-mono text-xs text-gray-500">${w.id}</td>
+          <td class="px-4 py-3 text-right font-bold text-green-600">S/ ${(w.balance_cents/100).toFixed(2)}</td>
+          <td class="px-4 py-3 text-center">
+            <button onclick="abrirTopup('${w.id}')" class="bg-green-600 text-white px-3 py-1 rounded text-xs">💵 Recargar</button>
+          </td>
+        </tr>`).join('');
+    }
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-red-400">Error: ${e.message}</td></tr>`;
+  }
+  loadSettlement();
+}
+
+function abrirTopup(id) {
+  document.getElementById('topupWalletId').value = id;
+  document.getElementById('topupAmount').value = '';
+  document.getElementById('topupDesc').value = '';
+  document.getElementById('topupModal').classList.remove('hidden');
+}
+
+async function guardarTopup() {
+  const id = document.getElementById('topupWalletId').value;
+  const amount = parseInt(document.getElementById('topupAmount').value, 10);
+  const desc = document.getElementById('topupDesc').value;
+  if (!amount || amount <= 0) { alert('Monto inválido'); return; }
+  try {
+    await api('POST', '/wallets/' + id + '/topup/manual', { amount_cents: amount, description: desc });
+    document.getElementById('topupModal').classList.add('hidden');
+    await loadWallets();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+async function crearWallet() {
+  const label = document.getElementById('wLabel').value.trim();
+  const wt = document.getElementById('wType').value;
+  if (!label) { alert('Etiqueta requerida'); return; }
+  try {
+    await api('POST', '/wallets', { label, wallet_type: wt });
+    document.getElementById('wLabel').value = '';
+    await loadWallets();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+async function loadSettlement() {
+  try {
+    const s = await api('GET', '/wallets/settlement/daily');
+    document.getElementById('settlementInfo').innerHTML = `
+      <div class="text-sm space-y-1">
+        <div><span class="text-gray-500">Fecha:</span> <b>${s.date}</b></div>
+        <div><span class="text-gray-500">Tarifas cobradas:</span> <b>S/ ${(s.total_fare_cents/100).toFixed(2)}</b></div>
+        <div><span class="text-gray-500">Recargas:</span> <b>S/ ${(s.total_topup_cents/100).toFixed(2)}</b></div>
+        <div><span class="text-gray-500">Saldo empresa:</span> <b class="text-green-600">S/ ${(s.company_wallet_balance_cents/100).toFixed(2)}</b></div>
+        <div><span class="text-gray-500">Pendiente transferir:</span> <b class="text-orange-600">S/ ${(s.pending_transfer_cents/100).toFixed(2)}</b></div>
+        <div><span class="text-gray-500">Turnos:</span> <b>${s.shifts_count}</b> · <span class="text-gray-500">Transacciones:</span> <b>${s.transactions_count}</b></div>
+      </div>`;
+  } catch (e) {
+    document.getElementById('settlementInfo').textContent = 'Error: ' + e.message;
+  }
+}
+
+async function processSettlement() {
+  if (!confirm('¿Procesar liquidación del saldo actual de la empresa?')) return;
+  try {
+    await api('POST', '/wallets/settlement/process');
+    await loadWallets();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+if (token) showDashboard();
+</script>
+</body>
+</html>

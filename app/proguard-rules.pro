@@ -1,0 +1,2 @@
+-dontwarn com.felhr.usbserial.**
+-keep class com.felhr.usbserial.** { *; }

@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Mi Billetera — Bus Fare Gate</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background:#0f172a; color:#f1f5f9; font-family:system-ui,sans-serif; }
+  .screen { display:none; min-height:100vh; }
+  .screen.active { display:flex; flex-direction:column; }
+  .btn-green { background:#10b981; color:#fff; border-radius:12px; padding:14px 20px; font-weight:700; font-size:1rem; width:100%; border:none; cursor:pointer; transition:opacity .2s; }
+  .btn-green:hover { opacity:.9; }
+  .btn-outline { background:transparent; color:#10b981; border:2px solid #10b981; border-radius:12px; padding:12px 20px; font-weight:600; width:100%; cursor:pointer; }
+  .card { background:#1e293b; border-radius:16px; padding:20px; }
+  .input-field { background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px 16px; color:#f1f5f9; width:100%; font-size:1rem; outline:none; box-sizing:border-box; }
+  .input-field:focus { border-color:#10b981; }
+  .tab-btn { padding:10px 20px; border-radius:8px; font-weight:600; cursor:pointer; transition:all .2s; border:none; }
+  .tab-btn.active { background:#10b981; color:#fff; }
+  .tab-btn:not(.active) { background:#1e293b; color:#94a3b8; }
+  .nav-btn { display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 16px; color:#64748b; cursor:pointer; font-size:12px; background:none; border:none; }
+  .nav-btn.active { color:#10b981; }
+  .amount-btn { background:#1e293b; border:2px solid #334155; border-radius:10px; padding:12px; font-weight:700; font-size:1.1rem; color:#f1f5f9; cursor:pointer; transition:all .2s; }
+  .amount-btn:hover, .amount-btn.selected { border-color:#10b981; color:#10b981; }
+  .tx-item { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #1e293b; }
+  .error-msg { color:#f87171; font-size:.85rem; margin-top:6px; }
+</style>
+</head>
+<body>
+
+<!-- SCREEN: AUTH -->
+<div id="screen-auth" class="screen active items-center justify-center p-4">
+  <div class="w-full max-w-sm">
+    <div class="text-center mb-8">
+      <div class="text-5xl mb-3">🚌</div>
+      <h1 class="text-2xl font-bold">Mi Billetera</h1>
+      <p class="text-slate-400 text-sm mt-1">Bus Fare Gate</p>
+    </div>
+    <div class="flex gap-2 mb-6">
+      <button class="tab-btn active flex-1" id="tabLogin" onclick="switchTab('login')">Iniciar sesión</button>
+      <button class="tab-btn flex-1" id="tabRegister" onclick="switchTab('register')">Registrarse</button>
+    </div>
+
+    <!-- Login form -->
+    <div id="formLogin">
+      <div class="flex flex-col gap-3">
+        <input class="input-field" id="loginEmail" type="email" placeholder="Correo electrónico">
+        <input class="input-field" id="loginPassword" type="password" placeholder="Contraseña">
+        <div id="loginError" class="error-msg hidden"></div>
+        <button class="btn-green mt-2" onclick="doLogin()">Iniciar sesión</button>
+        <button class="btn-outline" onclick="alert('Próximamente 🚧')">Continuar con Google</button>
+      </div>
+    </div>
+
+    <!-- Register form -->
+    <div id="formRegister" class="hidden">
+      <div class="flex flex-col gap-3">
+        <input class="input-field" id="regFirst" placeholder="Nombre">
+        <input class="input-field" id="regLast" placeholder="Apellido">
+        <input class="input-field" id="regEmail" type="email" placeholder="Correo electrónico">
+        <input class="input-field" id="regPassword" type="password" placeholder="Contraseña">
+        <div id="registerError" class="error-msg hidden"></div>
+        <button class="btn-green mt-2" onclick="doRegister()">Crear cuenta</button>
+        <button class="btn-outline" onclick="alert('Próximamente 🚧')">Continuar con Google</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN: HOME -->
+<div id="screen-home" class="screen pb-20">
+  <!-- Header -->
+  <div class="flex items-center justify-between p-4 bg-slate-800">
+    <div class="flex items-center gap-3">
+      <div id="homeAvatar" class="w-10 h-10 rounded-full bg-emerald-500 flex items-center justify-center font-bold text-lg"></div>
+      <div>
+        <div id="homeName" class="font-semibold text-sm"></div>
+        <div class="text-slate-400 text-xs">Pasajero</div>
+      </div>
+    </div>
+    <button onclick="doLogout()" class="text-slate-400 hover:text-white text-xl">🚪</button>
+  </div>
+
+  <!-- Saldo -->
+  <div class="p-4">
+    <div class="card text-center py-8 mb-4">
+      <div class="text-slate-400 text-sm mb-2">Tu saldo disponible</div>
+      <div id="homeSaldo" class="text-5xl font-bold text-emerald-400">S/ —</div>
+      <div class="text-slate-500 text-xs mt-2">Soles peruanos (PEN)</div>
+    </div>
+
+    <!-- Acciones -->
+    <div class="grid grid-cols-3 gap-3 mb-6">
+      <button onclick="showScreen('recargar')" class="card text-center py-4 hover:bg-slate-600 cursor-pointer border border-slate-600">
+        <div class="text-2xl mb-1">➕</div>
+        <div class="text-xs font-semibold">Recargar</div>
+      </button>
+      <button onclick="showScreen('historial'); loadHistorial()" class="card text-center py-4 hover:bg-slate-600 cursor-pointer border border-slate-600">
+        <div class="text-2xl mb-1">📋</div>
+        <div class="text-xs font-semibold">Historial</div>
+      </button>
+      <button onclick="showScreen('perfil'); loadPerfil()" class="card text-center py-4 hover:bg-slate-600 cursor-pointer border border-slate-600">
+        <div class="text-2xl mb-1">👤</div>
+        <div class="text-xs font-semibold">Perfil</div>
+      </button>
+    </div>
+
+    <!-- Últimas transacciones -->
+    <div class="card">
+      <div class="font-semibold mb-3 text-slate-300">Últimas transacciones</div>
+      <div id="homeTxList"><div class="text-slate-500 text-sm text-center py-4">Cargando...</div></div>
+    </div>
+  </div>
+
+  <!-- Nav inferior -->
+  <div class="fixed bottom-0 left-0 right-0 bg-slate-800 border-t border-slate-700 flex justify-around py-1">
+    <button class="nav-btn active" id="nav-inicio" onclick="showScreen('home')"><span class="text-xl">🏠</span>Inicio</button>
+    <button class="nav-btn" id="nav-historial" onclick="showScreen('historial'); loadHistorial()"><span class="text-xl">📋</span>Historial</button>
+    <button class="nav-btn" id="nav-rutas" onclick="showScreen('rutas'); loadRutas()"><span class="text-xl">🗺️</span>Rutas</button>
+    <button class="nav-btn" id="nav-perfil" onclick="showScreen('perfil'); loadPerfil()"><span class="text-xl">👤</span>Perfil</button>
+  </div>
+</div>
+
+<!-- SCREEN: RECARGAR -->
+<div id="screen-recargar" class="screen p-4 pb-20">
+  <div class="flex items-center gap-3 mb-6">
+    <button onclick="showScreen('home')" class="text-slate-400 hover:text-white text-xl">←</button>
+    <h2 class="text-xl font-bold">Recargar saldo</h2>
+  </div>
+  <div class="grid grid-cols-4 gap-2 mb-4">
+    <button class="amount-btn" onclick="selectAmount(5)">S/5</button>
+    <button class="amount-btn" onclick="selectAmount(10)">S/10</button>
+    <button class="amount-btn" onclick="selectAmount(20)">S/20</button>
+    <button class="amount-btn" onclick="selectAmount(50)">S/50</button>
+  </div>
+  <input class="input-field mb-4" id="recargarMonto" type="number" step="0.50" min="1" placeholder="Monto personalizado (S/)">
+
+  <div class="card mb-4">
+    <div class="font-semibold mb-3 text-slate-300">Método de pago</div>
+    <div class="flex flex-col gap-2">
+      <label class="flex items-center gap-3 cursor-pointer p-3 rounded-lg hover:bg-slate-700">
+        <input type="radio" name="payMethod" value="card" onchange="updatePayMethod(this.value)"> 💳 Tarjeta de crédito/débito
+      </label>
+      <label class="flex items-center gap-3 cursor-pointer p-3 rounded-lg hover:bg-slate-700">
+        <input type="radio" name="payMethod" value="yape" onchange="updatePayMethod(this.value)"> 📱 Yape / Plin
+      </label>
+      <label class="flex items-center gap-3 cursor-pointer p-3 rounded-lg hover:bg-slate-700">
+        <input type="radio" name="payMethod" value="manual" onchange="updatePayMethod(this.value)" checked> 💵 Solicitar recarga (admin)
+      </label>
+    </div>
+  </div>
+
+  <div id="recargarMsg" class="hidden card mb-4 text-amber-300 text-sm">
+    Próximamente — por ahora usa la opción "Solicitar recarga".
+  </div>
+
+  <div id="recargarSuccess" class="hidden card mb-4 text-center py-6">
+    <div class="text-4xl mb-2">✅</div>
+    <div class="font-bold text-emerald-400 text-lg">¡Recarga solicitada!</div>
+    <div class="text-slate-400 text-sm mt-1">Un administrador procesará tu recarga en breve.</div>
+  </div>
+
+  <button class="btn-green" id="recargarBtn" onclick="doRecargar()">Solicitar recarga</button>
+</div>
+
+<!-- SCREEN: HISTORIAL -->
+<div id="screen-historial" class="screen p-4 pb-20">
+  <div class="flex items-center gap-3 mb-4">
+    <button onclick="showScreen('home')" class="text-slate-400 hover:text-white text-xl">←</button>
+    <h2 class="text-xl font-bold">Historial</h2>
+  </div>
+  <div class="flex gap-2 mb-4">
+    <button class="tab-btn active" id="txTabAll" onclick="filterTx('all')">Todos</button>
+    <button class="tab-btn" id="txTabTopup" onclick="filterTx('topup')">Recargas</button>
+    <button class="tab-btn" id="txTabFare" onclick="filterTx('fare')">Viajes</button>
+  </div>
+  <div id="historialList" class="flex flex-col gap-1"></div>
+  <button id="loadMoreBtn" class="btn-outline mt-4 hidden" onclick="loadMoreTx()">Cargar más</button>
+</div>
+
+<!-- SCREEN: RUTAS -->
+<div id="screen-rutas" class="screen p-4 pb-20">
+  <div class="flex items-center gap-3 mb-4">
+    <button onclick="showScreen('home')" class="text-slate-400 hover:text-white text-xl">←</button>
+    <h2 class="text-xl font-bold">Rutas disponibles</h2>
+  </div>
+  <div id="rutasList" class="flex flex-col gap-3"></div>
+</div>
+
+<!-- SCREEN: PERFIL -->
+<div id="screen-perfil" class="screen p-4 pb-20">
+  <div class="flex items-center gap-3 mb-6">
+    <button onclick="showScreen('home')" class="text-slate-400 hover:text-white text-xl">←</button>
+    <h2 class="text-xl font-bold">Mi Perfil</h2>
+  </div>
+  <div class="card mb-4">
+    <div class="flex flex-col gap-3">
+      <div>
+        <label class="text-slate-400 text-xs mb-1 block">Correo electrónico</label>
+        <input class="input-field opacity-50" id="perfilEmail" readonly>
+      </div>
+      <div>
+        <label class="text-slate-400 text-xs mb-1 block">Nombre completo</label>
+        <input class="input-field" id="perfilNombre">
+      </div>
+      <div>
+        <label class="text-slate-400 text-xs mb-1 block">Teléfono</label>
+        <input class="input-field" id="perfilTelefono" type="tel">
+      </div>
+      <div>
+        <label class="text-slate-400 text-xs mb-1 block">DNI</label>
+        <input class="input-field" id="perfilDni" placeholder="Requerido para recargas">
+      </div>
+      <div id="perfilMsg" class="error-msg hidden"></div>
+      <button class="btn-green" onclick="savePerfil()">Guardar cambios</button>
+    </div>
+  </div>
+  <button onclick="doLogout()" class="w-full py-3 rounded-xl bg-red-900 text-red-300 font-semibold hover:bg-red-800">
+    🚪 Cerrar sesión
+  </button>
+</div>
+
+<script>
+const API = '/api/v1';
+let _txOffset = 0;
+let _txType = 'all';
+
+function walletToken() { return localStorage.getItem('wallet_token'); }
+function walletId() { return localStorage.getItem('wallet_id'); }
+function userName() { return localStorage.getItem('user_name') || '?'; }
+
+async function wapi(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + walletToken() },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e.detail || 'Error'); }
+  return res.json().catch(()=>null);
+}
+
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  // update nav
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const navMap = { home:'inicio', historial:'historial', rutas:'rutas', perfil:'perfil' };
+  if (navMap[name]) document.getElementById('nav-' + navMap[name])?.classList.add('active');
+}
+
+function fmtMoney(cents) { return 'S/ ' + (cents/100).toFixed(2); }
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString(navigator.language, { dateStyle:'short', timeStyle:'short', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+}
+function initials(name) {
+  return (name||'?').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+}
+function txIcon(type) {
+  if (type && type.startsWith('topup')) return '🔼';
+  if (type === 'fare_payment') return '🚌';
+  if (type === 'settlement') return '🏦';
+  return '💳';
+}
+
+// ---- Auth ----
+function switchTab(tab) {
+  document.getElementById('formLogin').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('formRegister').classList.toggle('hidden', tab !== 'register');
+  document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+  document.getElementById('tabRegister').classList.toggle('active', tab !== 'login');
+}
+
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.classList.add('hidden');
+  if (!email || !password) { errEl.textContent = 'Ingresa tu correo y contraseña'; errEl.classList.remove('hidden'); return; }
+  try {
+    const res = await fetch(API + '/wallet-auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+    localStorage.setItem('wallet_token', data.access_token);
+    localStorage.setItem('wallet_id', data.wallet_id);
+    await loadHome();
+    showScreen('home');
+  } catch(e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+  }
+}
+
+async function doRegister() {
+  const first_name = document.getElementById('regFirst').value.trim();
+  const last_name = document.getElementById('regLast').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPassword').value;
+  const errEl = document.getElementById('registerError');
+  errEl.classList.add('hidden');
+  if (!first_name || !email || !password) { errEl.textContent = 'Completa todos los campos'; errEl.classList.remove('hidden'); return; }
+  try {
+    const res = await fetch(API + '/wallet-auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ first_name, last_name, email, password })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+    localStorage.setItem('wallet_token', data.access_token);
+    localStorage.setItem('wallet_id', data.wallet_id);
+    await loadHome();
+    showScreen('home');
+  } catch(e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+  }
+}
+
+function doLogout() {
+  localStorage.removeItem('wallet_token');
+  localStorage.removeItem('wallet_id');
+  localStorage.removeItem('user_name');
+  showScreen('auth');
+}
+
+// ---- Home ----
+async function loadHome() {
+  try {
+    const [me, wallet, txs] = await Promise.all([
+      wapi('GET', '/wallet-auth/me'),
+      wapi('GET', '/wallet-auth/me/wallet'),
+      wapi('GET', '/wallet-auth/me/transactions?limit=3'),
+    ]);
+    localStorage.setItem('user_name', me.full_name || me.email);
+    document.getElementById('homeAvatar').textContent = initials(me.full_name);
+    document.getElementById('homeName').textContent = me.full_name || me.email;
+    document.getElementById('homeSaldo').textContent = fmtMoney(wallet.balance_cents || 0);
+
+    const txList = document.getElementById('homeTxList');
+    if (!txs || !txs.length) {
+      txList.innerHTML = '<div class="text-slate-500 text-sm text-center py-4">Sin transacciones aún</div>';
+    } else {
+      txList.innerHTML = txs.map(tx => `
+        <div class="tx-item">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">${txIcon(tx.tx_type)}</span>
+            <div>
+              <div class="text-sm font-medium">${tx.description || tx.tx_type}</div>
+              <div class="text-slate-500 text-xs">${fmtDate(tx.created_at)}</div>
+            </div>
+          </div>
+          <div class="font-bold ${tx.amount_cents >= 0 ? 'text-emerald-400' : 'text-red-400'}">${tx.amount_cents >= 0 ? '+' : ''}${fmtMoney(tx.amount_cents)}</div>
+        </div>`).join('');
+    }
+  } catch(e) { console.error(e); }
+}
+
+// ---- Recargar ----
+function selectAmount(n) {
+  document.getElementById('recargarMonto').value = n;
+  document.querySelectorAll('.amount-btn').forEach(b => b.classList.remove('selected'));
+  event.target.classList.add('selected');
+}
+function updatePayMethod(val) {
+  const msg = document.getElementById('recargarMsg');
+  const btn = document.getElementById('recargarBtn');
+  if (val === 'manual') {
+    msg.classList.add('hidden');
+    btn.classList.remove('hidden');
+  } else {
+    msg.classList.remove('hidden');
+    btn.classList.add('hidden');
+  }
+}
+async function doRecargar() {
+  const monto = parseFloat(document.getElementById('recargarMonto').value);
+  if (!monto || monto < 1) return alert('Ingresa un monto válido (mínimo S/1)');
+  const successEl = document.getElementById('recargarSuccess');
+  document.getElementById('recargarBtn').classList.add('hidden');
+  successEl.classList.remove('hidden');
+  setTimeout(async () => {
+    successEl.classList.add('hidden');
+    document.getElementById('recargarBtn').classList.remove('hidden');
+    document.getElementById('recargarMonto').value = '';
+    await loadHome();
+    showScreen('home');
+  }, 2500);
+}
+
+// ---- Historial ----
+async function loadHistorial(reset = true) {
+  if (reset) _txOffset = 0;
+  const list = document.getElementById('historialList');
+  if (reset) list.innerHTML = '<div class="text-slate-500 text-center py-4">Cargando...</div>';
+  try {
+    const typeParam = _txType === 'all' ? '' : `&type=${_txType}`;
+    const txs = await wapi('GET', `/wallet-auth/me/transactions?limit=20&offset=${_txOffset}${typeParam}`);
+    if (reset) list.innerHTML = '';
+    if (!txs || !txs.length) {
+      if (reset) list.innerHTML = '<div class="text-slate-500 text-center py-8">Sin transacciones</div>';
+      document.getElementById('loadMoreBtn').classList.add('hidden');
+      return;
+    }
+    list.innerHTML += txs.map(tx => `
+      <div class="card mb-2 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">${txIcon(tx.tx_type)}</span>
+          <div>
+            <div class="font-medium text-sm">${tx.description || tx.tx_type}</div>
+            <div class="text-slate-500 text-xs">${fmtDate(tx.created_at)}</div>
+            <div class="text-slate-600 text-xs">Saldo: ${fmtMoney(tx.balance_after_cents)}</div>
+          </div>
+        </div>
+        <div class="font-bold text-right ${tx.amount_cents >= 0 ? 'text-emerald-400' : 'text-red-400'}">${tx.amount_cents >= 0 ? '+' : ''}${fmtMoney(tx.amount_cents)}</div>
+      </div>`).join('');
+    _txOffset += txs.length;
+    document.getElementById('loadMoreBtn').classList.toggle('hidden', txs.length < 20);
+  } catch(e) {
+    list.innerHTML = `<div class="text-red-400 text-center py-4">${e.message}</div>`;
+  }
+}
+function filterTx(type) {
+  _txType = type;
+  document.querySelectorAll('[id^="txTab"]').forEach(b => b.classList.remove('active'));
+  document.getElementById(`txTab${type.charAt(0).toUpperCase()+type.slice(1)}`).classList.add('active');
+  loadHistorial(true);
+}
+function loadMoreTx() { loadHistorial(false); }
+
+// ---- Rutas ----
+async function loadRutas() {
+  const list = document.getElementById('rutasList');
+  list.innerHTML = '<div class="text-slate-500 text-center py-4">Cargando...</div>';
+  try {
+    const data = await wapi('GET', '/wallet-auth/me/routes');
+    const rutas = data?.available || [];
+    if (!rutas.length) { list.innerHTML = '<div class="text-slate-500 text-center py-8">Sin rutas disponibles</div>'; return; }
+    list.innerHTML = rutas.map(r => `
+      <div class="card">
+        <div class="font-bold text-lg mb-1">${r.name}</div>
+        ${r.description ? `<div class="text-slate-400 text-sm mb-2">${r.description}</div>` : ''}
+        <div class="flex gap-4 text-sm mt-2">
+          <span class="text-emerald-400 font-bold">S/ ${r.flat_rate_cents ? (r.flat_rate_cents/100).toFixed(2) : '—'}</span>
+          ${r.distance_km ? `<span class="text-slate-400">📍 ${r.distance_km} km</span>` : ''}
+        </div>
+      </div>`).join('');
+  } catch(e) {
+    list.innerHTML = `<div class="text-red-400 text-center py-4">${e.message}</div>`;
+  }
+}
+
+// ---- Perfil ----
+async function loadPerfil() {
+  try {
+    const me = await wapi('GET', '/wallet-auth/me');
+    document.getElementById('perfilEmail').value = me.email || '';
+    document.getElementById('perfilNombre').value = me.full_name || '';
+    document.getElementById('perfilTelefono').value = me.phone || '';
+    document.getElementById('perfilDni').value = me.dni || '';
+  } catch(e) { console.error(e); }
+}
+async function savePerfil() {
+  const msgEl = document.getElementById('perfilMsg');
+  msgEl.classList.add('hidden');
+  try {
+    await wapi('PATCH', '/wallet-auth/me', {
+      full_name: document.getElementById('perfilNombre').value.trim() || null,
+      phone: document.getElementById('perfilTelefono').value.trim() || null,
+      dni: document.getElementById('perfilDni').value.trim() || null,
+    });
+    msgEl.textContent = '✅ Guardado';
+    msgEl.style.color = '#10b981';
+    msgEl.classList.remove('hidden');
+    setTimeout(() => msgEl.classList.add('hidden'), 2000);
+    localStorage.setItem('user_name', document.getElementById('perfilNombre').value.trim());
+  } catch(e) {
+    msgEl.textContent = e.message;
+    msgEl.style.color = '#f87171';
+    msgEl.classList.remove('hidden');
+  }
+}
+
+// ---- Init ----
+if (walletToken()) {
+  loadHome().then(() => showScreen('home'));
+} else {
+  showScreen('auth');
+}
+</script>
+</body>
+</html>
